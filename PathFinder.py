@@ -1,16 +1,33 @@
 from typing import List, Optional
 import random
 import math
+import pygame
+
+SCREEN_WIDTH = 640
+SCREEN_HEIGHT = 640
+
+HORIZONTAL_NODES = 20
+VERTICAL_NODES = 20
+
+screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+running = False
+clock = pygame.time.Clock()
 
 
-# area in terminal 10*10
+def gui_init():
+    pygame.init()
+    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    clock = pygame.time.Clock()
+    running = True
+
+
 class Point:
     def __init__(self, x: int, y: int, isObstacle=False):
         self.x = x
         self.y = y
         self.isObstacle = isObstacle
         self.g = float("inf")  # cost from start
-        self.h = 0             # heuristic cost to target
+        self.h = 0  # heuristic cost to target
         self.f = float("inf")  # total cost
         self.parent: Optional["Point"] = None
 
@@ -24,17 +41,17 @@ class Point:
         return hash((self.x, self.y))
 
 
-grid: List[List[Point]] = [[Point(x, y, False) for y in range(10)] for x in range(10)]
+grid: List[List[Point]] = [[Point(x, y, False) for y in range(HORIZONTAL_NODES)] for x in range(VERTICAL_NODES)]
 
 # variables
-startPoint = grid[1][3]
-targetPoint = grid[6][3]
+startPoint = grid[random.randint(0, HORIZONTAL_NODES - 1)][random.randint(0, VERTICAL_NODES - 1)]
+targetPoint = grid[random.randint(0, HORIZONTAL_NODES - 1)][random.randint(0, VERTICAL_NODES - 1)]
 
 
 def randomization():
     for _ in range(40):
-        x = random.randint(0, 9)
-        y = random.randint(0, 9)
+        x = random.randint(0, HORIZONTAL_NODES - 1)
+        y = random.randint(0, VERTICAL_NODES - 1)
         if (x, y) not in [(startPoint.x, startPoint.y), (targetPoint.x, targetPoint.y)]:
             grid[x][y].isObstacle = True
 
@@ -55,7 +72,7 @@ def least_cost_node():
 def neighberhoud_processing(current: Point):
     for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:  # 4 directions only
         x, y = current.x + dx, current.y + dy
-        if 0 <= x < 10 and 0 <= y < 10:
+        if 0 <= x < HORIZONTAL_NODES and 0 <= y < VERTICAL_NODES:
             neighbour = grid[x][y]
             if neighbour.isObstacle or neighbour in closed:
                 continue
@@ -80,23 +97,37 @@ def reconstruct_path():
 
 
 def draw(path=None):
-    print("", "---" * 10)
-    for y in range(10):
-        print("|", end="")
-        for x in range(10):
+    screen.fill('gray')
+
+    node_width = 15
+    node_height = 15
+
+    x_pos_const = node_width * 2
+    y_pos_const = node_height * 2
+
+    x_shift = node_width / 2 + 15
+    y_shift = node_height / 2 + 15
+
+    for y in range(VERTICAL_NODES):
+        for x in range(HORIZONTAL_NODES):
             point: Point = grid[x][y]
+
+            x_draw = point.x * x_pos_const + x_shift
+            y_draw = point.y * y_pos_const + y_shift
+            draw_point = (x_draw, y_draw)
+
             if point == startPoint:
-                print(" S ", end='')
+                pygame.draw.circle(screen, 'white', draw_point, node_width)
             elif point == targetPoint:
-                print(" E ", end='')
+                pygame.draw.circle(screen, 'white', draw_point, node_width)
             elif path and point in path:
-                print(" * ", end='')
+                pygame.draw.circle(screen, 'blue', draw_point, node_width)
             elif point.isObstacle:
-                print(" # ", end='')
+                pygame.draw.circle(screen, 'red', draw_point, node_width)
             else:
-                print("   ", end='')
-        print("|")
-    print("", "---" * 10)
+                pygame.draw.circle(screen, 'gray', draw_point, node_width)
+
+    pygame.display.flip()
 
 
 def calculate():
@@ -104,23 +135,48 @@ def calculate():
     startPoint.h = heuristic(startPoint, targetPoint)
     startPoint.f = startPoint.h
     opened.append(startPoint)
+    draw([])
+    FPS = 1
 
     while opened:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                exit(0)
+
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_w:
+                    FPS += 5
+                    print("Frame at", FPS)
+                if event.key == pygame.K_s:
+                    FPS -= 5
+                    print("Frame at", FPS)
+                if event.key == pygame.K_SPACE:
+                    FPS = 60
+                    print("INf Frame")
+
+
         current = least_cost_node()
         if current == targetPoint:
             print("Path found!")
             path = reconstruct_path()
             draw(path)
             return
-
+        draw(opened)
         opened.remove(current)
         closed.append(current)
 
         neighberhoud_processing(current)
+        clock.tick(FPS)
 
     print("No path found")
 
 
 # Run
+gui_init()
 randomization()
 calculate()
+
+while True:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            break
